@@ -3,13 +3,14 @@ import 'package:provider/provider.dart';
 import '../models/produk.dart';
 import '../models/restok.dart';
 import '../providers/produk_provider.dart';
+import '../utils/app_theme.dart';
 import '../utils/formatters.dart';
 import '../widgets/restok_dialog.dart';
 import '../widgets/status_tampilan.dart';
 import 'produk_form_screen.dart';
 
-/// Halaman daftar produk dengan filter status, pencarian, penanda stok menipis,
-/// riwayat restok, edit, dan nonaktifkan/aktifkan kembali.
+/// Halaman daftar produk modern: ringkas, filter status, tombol cepat Restok,
+/// dan menu aksi (Ubah, Riwayat Restok, Nonaktifkan/Aktifkan).
 class ProdukScreen extends StatefulWidget {
   const ProdukScreen({super.key});
 
@@ -82,9 +83,9 @@ class _ProdukScreenState extends State<ProdukScreen> {
                                 Formatters.formatTanggalWaktu(
                                   Formatters.parseTanggalDb(r.tanggal),
                                 ),
-                                style: TextStyle(
+                                style: const TextStyle(
                                   fontSize: 12,
-                                  color: Colors.grey.shade700,
+                                  color: AppTheme.warnaTeksSekunder,
                                 ),
                               ),
                             ],
@@ -132,6 +133,37 @@ class _ProdukScreenState extends State<ProdukScreen> {
     }
   }
 
+  Future<void> _hapusProduk(Produk produk) async {
+    final setuju = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Hapus Produk?'),
+        content: Text('Yakin ingin menghapus permanen "${produk.nama}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (setuju != true || !mounted) return;
+
+    final err = await context.read<ProdukProvider>().hapusProduk(produk.id!);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(err ?? '${produk.nama} berhasil dihapus.'),
+        backgroundColor: err != null ? Colors.red : null,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<ProdukProvider>();
@@ -140,73 +172,84 @@ class _ProdukScreenState extends State<ProdukScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Produk Warung'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _bukaForm(),
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: () => _bukaForm(),
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('Tambah'),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-            child: TextField(
-              controller: _cariController,
-              onChanged: provider.setKataKunci,
-              decoration: InputDecoration(
-                hintText: 'Cari nama produk...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: provider.kataKunci.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _cariController.clear();
-                          provider.setKataKunci('');
-                        },
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Column(
               children: [
-                _FilterChipProduk(
-                  label: 'Semua (${provider.semuaProduk.length})',
-                  terpilih:
-                      provider.filterStatus == FilterStatusProduk.semua,
-                  onTap: () =>
-                      provider.setFilterStatus(FilterStatusProduk.semua),
+                TextField(
+                  controller: _cariController,
+                  onChanged: provider.setKataKunci,
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama produk...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: provider.kataKunci.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _cariController.clear();
+                              provider.setKataKunci('');
+                            },
+                          )
+                        : null,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                _FilterChipProduk(
-                  label: 'Menipis (${provider.stokMenipis.length})',
-                  terpilih:
-                      provider.filterStatus == FilterStatusProduk.menipis,
-                  onTap: () =>
-                      provider.setFilterStatus(FilterStatusProduk.menipis),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipProduk(
-                  label: 'Habis',
-                  terpilih:
-                      provider.filterStatus == FilterStatusProduk.habis,
-                  onTap: () =>
-                      provider.setFilterStatus(FilterStatusProduk.habis),
-                ),
-                const SizedBox(width: 8),
-                _FilterChipProduk(
-                  label: 'Nonaktif',
-                  terpilih:
-                      provider.filterStatus == FilterStatusProduk.nonaktif,
-                  onTap: () =>
-                      provider.setFilterStatus(FilterStatusProduk.nonaktif),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _FilterChipProduk(
+                        label: 'Semua (${provider.semuaProduk.length})',
+                        terpilih:
+                            provider.filterStatus == FilterStatusProduk.semua,
+                        onTap: () =>
+                            provider.setFilterStatus(FilterStatusProduk.semua),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipProduk(
+                        label: 'Menipis (${provider.stokMenipis.length})',
+                        terpilih:
+                            provider.filterStatus == FilterStatusProduk.menipis,
+                        onTap: () => provider
+                            .setFilterStatus(FilterStatusProduk.menipis),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipProduk(
+                        label: 'Habis',
+                        terpilih:
+                            provider.filterStatus == FilterStatusProduk.habis,
+                        onTap: () =>
+                            provider.setFilterStatus(FilterStatusProduk.habis),
+                      ),
+                      const SizedBox(width: 8),
+                      _FilterChipProduk(
+                        label: 'Nonaktif',
+                        terpilih: provider.filterStatus ==
+                            FilterStatusProduk.nonaktif,
+                        onTap: () => provider
+                            .setFilterStatus(FilterStatusProduk.nonaktif),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+          const Divider(height: 1),
           Expanded(
             child: _buildKonten(provider, daftar),
           ),
@@ -229,110 +272,161 @@ class _ProdukScreenState extends State<ProdukScreen> {
       return StatusKosong(
         ikon: Icons.inventory_2_outlined,
         judul: provider.kataKunci.isEmpty
-            ? 'Belum ada produk di kategori ini'
+            ? 'Belum ada produk'
             : 'Produk tidak ditemukan',
         subjudul: provider.kataKunci.isEmpty
-            ? 'Ketuk tombol + Tambah untuk memasukkan barang dagangan.'
+            ? 'Ketuk tombol + Tambah di pojok kanan atas untuk memasukkan barang.'
             : 'Coba kata kunci pencarian lain.',
       );
     }
 
     return RefreshIndicator(
       onRefresh: provider.muatProduk,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 84),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         itemCount: daftar.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
         itemBuilder: (context, index) {
           final p = daftar[index];
+          final warnaStok = !p.aktif
+              ? AppTheme.warnaTeksSekunder
+              : p.stok == 0
+                  ? const Color(0xFFDC2626)
+                  : p.isStokMenipis
+                      ? const Color(0xFFD97706)
+                      : AppTheme.warnaUtama;
+
           return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            color: p.aktif ? Colors.white : Colors.grey.shade200,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          p.nama,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: p.aktif ? Colors.black87 : Colors.grey.shade600,
+            color: p.aktif ? Colors.white : const Color(0xFFF1F5F9),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => _bukaForm(produk: p),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  p.nama,
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.aktif
+                                        ? AppTheme.warnaTeksUtama
+                                        : AppTheme.warnaTeksSekunder,
+                                  ),
+                                ),
+                              ),
+                              if (!p.aktif) ...[
+                                const SizedBox(width: 8),
+                                const _BadgeMini(
+                                  teks: 'Nonaktif',
+                                  warna: AppTheme.warnaTeksSekunder,
+                                ),
+                              ] else if (p.stok == 0) ...[
+                                const SizedBox(width: 8),
+                                const _BadgeMini(
+                                  teks: 'Habis',
+                                  warna: Color(0xFFDC2626),
+                                ),
+                              ] else if (p.isStokMenipis) ...[
+                                const SizedBox(width: 8),
+                                const _BadgeMini(
+                                  teks: 'Menipis',
+                                  warna: Color(0xFFD97706),
+                                ),
+                              ],
+                            ],
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${Formatters.formatRupiah(p.hargaJual)}  •  Modal ${Formatters.formatRupiah(p.hargaModal)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppTheme.warnaTeksSekunder,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Stok: ${p.stok} (Min ${p.stokMinimum})',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: warnaStok,
+                            ),
+                          ),
+                        ],
                       ),
-                      if (!p.aktif)
-                        _BadgeStatus(
-                          teks: 'Nonaktif',
-                          warna: Colors.grey.shade600,
-                        )
-                      else if (p.stok == 0)
-                        const _BadgeStatus(
-                          teks: 'Stok Habis',
-                          warna: Colors.red,
-                        )
-                      else if (p.isStokMenipis)
-                        const _BadgeStatus(
-                          teks: 'Stok Menipis',
-                          warna: Colors.orange,
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Jual: ${Formatters.formatRupiah(p.hargaJual)}  |  Modal: ${Formatters.formatRupiah(p.hargaModal)}',
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Stok: ${p.stok} (Min: ${p.stokMinimum})',
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: p.isStokMenipis ? Colors.red.shade700 : Colors.black54,
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (p.aktif)
-                        OutlinedButton.icon(
-                          onPressed: () => _bukaRestok(p),
-                          icon: const Icon(Icons.add_box_outlined, size: 18),
-                          label: const Text('Restok'),
-                        ),
-                      OutlinedButton.icon(
-                        onPressed: () => _bukaForm(produk: p),
-                        icon: const Icon(Icons.edit_outlined, size: 18),
-                        label: const Text('Ubah'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _lihatRiwayatRestok(p),
-                        icon: const Icon(Icons.history, size: 18),
-                        label: const Text('Riwayat'),
-                      ),
-                      TextButton.icon(
-                        onPressed: () => _toggleStatus(p),
-                        icon: Icon(
-                          p.aktif ? Icons.visibility_off : Icons.visibility,
-                          size: 18,
-                          color: p.aktif ? Colors.red : Colors.green,
-                        ),
-                        label: Text(
-                          p.aktif ? 'Nonaktifkan' : 'Aktifkan',
-                          style: TextStyle(
-                            color: p.aktif ? Colors.red : Colors.green,
+                    if (p.aktif)
+                      InkWell(
+                        onTap: () => _bukaRestok(p),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDCFCE7),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: const Text(
+                            '+ Restok',
+                            style: TextStyle(
+                              color: AppTheme.warnaUtama,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
+                    PopupMenuButton<String>(
+                      icon: const Icon(
+                        Icons.more_vert,
+                        color: AppTheme.warnaTeksSekunder,
+                      ),
+                      onSelected: (aksi) {
+                        if (aksi == 'ubah') _bukaForm(produk: p);
+                        if (aksi == 'riwayat') _lihatRiwayatRestok(p);
+                        if (aksi == 'status') _toggleStatus(p);
+                        if (aksi == 'hapus') _hapusProduk(p);
+                      },
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
+                          value: 'ubah',
+                          child: Text('Ubah Produk'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'riwayat',
+                          child: Text('Riwayat Restok'),
+                        ),
+                        PopupMenuItem(
+                          value: 'status',
+                          child: Text(
+                            p.aktif ? 'Nonaktifkan' : 'Aktifkan Kembali',
+                            style: TextStyle(
+                              color: p.aktif ? Colors.orange : AppTheme.warnaUtama,
+                            ),
+                          ),
+                        ),
+                        const PopupMenuItem(
+                          value: 'hapus',
+                          child: Text(
+                            'Hapus Permanen',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -363,26 +457,25 @@ class _FilterChipProduk extends StatelessWidget {
   }
 }
 
-class _BadgeStatus extends StatelessWidget {
+class _BadgeMini extends StatelessWidget {
   final String teks;
   final Color warna;
 
-  const _BadgeStatus({required this.teks, required this.warna});
+  const _BadgeMini({required this.teks, required this.warna});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: warna.withValues(alpha: 0.14),
+        color: warna.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: warna),
       ),
       child: Text(
         teks,
         style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
           color: warna,
         ),
       ),

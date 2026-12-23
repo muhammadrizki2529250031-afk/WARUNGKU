@@ -1,115 +1,141 @@
 import '../models/item_penjualan.dart';
 import '../models/keranjang_item.dart';
 import '../models/penjualan.dart';
-import 'database_helper.dart';
+import 'supabase_service.dart';
 
-/// Kumpulan query SQLite untuk transaksi penjualan, item penjualan, dan riwayat.
+/// Kumpulan operasi CRUD online (Supabase) untuk transaksi penjualan & riwayat.
 class PenjualanDb {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final _db = SupabaseService.client;
 
   Future<int> simpanTransaksi({
     required Penjualan penjualan,
     required List<KeranjangItem> items,
   }) async {
-    final db = await _dbHelper.database;
-
-    return await db.transaction<int>((txn) async {
-      for (final item in items) {
-        final rows = await txn.query(
-          'produk',
-          columns: ['stok', 'nama'],
-          where: 'id = ?',
-          whereArgs: [item.produk.id],
-        );
-        if (rows.isEmpty) {
-          throw Exception('Produk ${item.produk.nama} tidak ditemukan.');
-        }
-        final stokTersedia = rows.first['stok'] as int;
-        if (stokTersedia < item.jumlah) {
-          throw Exception(
-            'Stok ${item.produk.nama} tidak mencukupi (tersisa $stokTersedia).',
-          );
-        }
+    // 1. Cek ketersediaan stok terbaru di Supabase sebelum menyimpan
+    final stokMap = <int, int>{};
+    for (final item in items) {
+      final row = await _db
+          .from('produk')
+          .select('stok, nama')
+          .eq('id', item.produk.id!)
+          .maybeSingle();
+      if (row == null) {
+        throw Exception('Produk ${item.produk.nama} tidak ditemukan.');
       }
-
-      final idPenjualan = await txn.insert('penjualan', penjualan.toMap());
-
-      for (final item in items) {
-        await txn.insert('item_penjualan', {
-          'id_penjualan': idPenjualan,
-          'id_produk': item.produk.id,
-          'nama_produk': item.produk.nama,
-          'jumlah': item.jumlah,
-          'harga_modal': item.produk.hargaModal,
-          'harga_jual': item.produk.hargaJual,
-        });
-
-        await txn.rawUpdate(
-          'UPDATE produk SET stok = stok - ? WHERE id = ?',
-          [item.jumlah, item.produk.id],
+      final stokTersedia = (row['stok'] as num).toInt();
+      if (stokTersedia < item.jumlah) {
+        throw Exception(
+          'Stok ${item.produk.nama} tidak mencukupi (tersisa $stokTersedia).',
         );
       }
+      stokMap[item.produk.id!] = stokTersedia;
+    }
 
-      return idPenjualan;
-    });
+    // 2. Simpan header penjualan
+    final headerData = penjualan.toMap()..remove('id');
+    final headerRes =
+        await _db.from('penjualan').insert(headerData).select('id').single();
+    final idPenjualan = (headerRes['id'] as num).toInt();
+
+    // 3. Simpan semua item_penjualan dan kurangi stok produk
+    final itemRows = items.map((item) {
+      return {
+        'id_penjualan': idPenjualan,
+        'id_produk': item.produk.id!,
+        'nama_produk': item.produk.nama,
+        'jumlah': item.jumlah,
+        'harga_modal': item.produk.hargaModal,
+        'harga_jual': item.produk.hargaJual,
+      };
+    }).toList();
+
+    await _db.from('item_penjualan').insert(itemRows);
+
+    for (final item in items) {
+      final stokBaru = stokMap[item.produk.id!]! - item.jumlah;
+      await _db
+          .from('produk')
+          .update({'stok': stokBaru}).eq('id', item.produk.id!);
+    }
+
+    return idPenjualan;
   }
 
   Future<List<Penjualan>> ambilRiwayat({
     String? tanggalMulai,
     String? tanggalSelesai,
   }) async {
-    final db = await _dbHelper.database;
-    final whereParts = <String>[];
-    final args = <Object?>[];
+    var query = _db.from('penjualan').select('*, pelanggan(nama)');
 
     if (tanggalMulai != null) {
-      whereParts.add('p.tanggal >= ?');
-      args.add(tanggalMulai);
+      query = query.gte('tanggal', tanggalMulai);
     }
     if (tanggalSelesai != null) {
-      whereParts.add('p.tanggal <= ?');
-      args.add(tanggalSelesai);
+      query = query.lte('tanggal', tanggalSelesai);
     }
 
-    final whereClause =
-        whereParts.isEmpty ? '' : 'WHERE ${whereParts.join(' AND ')}';
+    final hasil = await query
+        .order('tanggal', ascending: false)
+        .order('id', ascending: false);
 
-    final hasil = await db.rawQuery('''
-      SELECT p.*, pel.nama AS nama_pelanggan
-      FROM penjualan p
-      LEFT JOIN pelanggan pel ON p.id_pelanggan = pel.id
-      $whereClause
-      ORDER BY p.tanggal DESC, p.id DESC
-    ''', args);
-
-    return hasil.map((e) => Penjualan.fromMap(e)).toList();
+    return (hasil as List).map((raw) {
+      final row = Map<String, dynamic>.from(raw as Map);
+      final pel = row['pelanggan'];
+      if (pel is Map) {
+        row['nama_pelanggan'] = pel['nama'];
+      }
+      return Penjualan.fromMap(row);
+    }).toList();
   }
 
   Future<({Penjualan penjualan, List<ItemPenjualan> items})>
       ambilDetailPenjualan(int idPenjualan) async {
-    final db = await _dbHelper.database;
+    final headerRaw = await _db
+        .from('penjualan')
+        .select('*, pelanggan(nama)')
+        .eq('id', idPenjualan)
+        .maybeSingle();
 
-    final headerRows = await db.rawQuery('''
-      SELECT p.*, pel.nama AS nama_pelanggan
-      FROM penjualan p
-      LEFT JOIN pelanggan pel ON p.id_pelanggan = pel.id
-      WHERE p.id = ?
-    ''', [idPenjualan]);
-
-    if (headerRows.isEmpty) {
+    if (headerRaw == null) {
       throw Exception('Transaksi #$idPenjualan tidak ditemukan.');
     }
 
-    final itemRows = await db.query(
-      'item_penjualan',
-      where: 'id_penjualan = ?',
-      whereArgs: [idPenjualan],
-      orderBy: 'id ASC',
-    );
+    final headerMap = Map<String, dynamic>.from(headerRaw);
+    final pel = headerMap['pelanggan'];
+    if (pel is Map) {
+      headerMap['nama_pelanggan'] = pel['nama'];
+    }
+
+    final itemRows = await _db
+        .from('item_penjualan')
+        .select()
+        .eq('id_penjualan', idPenjualan)
+        .order('id', ascending: true);
 
     return (
-      penjualan: Penjualan.fromMap(headerRows.first),
-      items: itemRows.map((e) => ItemPenjualan.fromMap(e)).toList(),
+      penjualan: Penjualan.fromMap(headerMap),
+      items: (itemRows as List)
+          .map((e) => ItemPenjualan.fromMap(Map<String, dynamic>.from(e as Map)))
+          .toList(),
     );
+  }
+
+  /// Menghapus transaksi sekaligus mengembalikan stok produk.
+  Future<void> hapusTransaksi(int idPenjualan) async {
+    final detail = await ambilDetailPenjualan(idPenjualan);
+    for (final item in detail.items) {
+      final prod = await _db
+          .from('produk')
+          .select('stok')
+          .eq('id', item.idProduk)
+          .maybeSingle();
+      if (prod != null) {
+        final stokSekarang = (prod['stok'] as num).toInt();
+        await _db
+            .from('produk')
+            .update({'stok': stokSekarang + item.jumlah}).eq('id', item.idProduk);
+      }
+    }
+    await _db.from('penjualan').delete().eq('id', idPenjualan);
   }
 }

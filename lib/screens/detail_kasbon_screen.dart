@@ -271,6 +271,52 @@ class _DetailKasbonScreenState extends State<DetailKasbonScreen> {
                             icon: const Icon(Icons.edit_outlined),
                             onPressed: () => _editPelanggan(data.pelanggan),
                           ),
+                          IconButton(
+                            tooltip: 'Hapus Pelanggan',
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.red),
+                            onPressed: () async {
+                              final setuju = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Hapus Pelanggan?'),
+                                  content: Text(
+                                    'Hapus permanen "${data.pelanggan.nama}"?',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(false),
+                                      child: const Text('Batal'),
+                                    ),
+                                    ElevatedButton(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: Colors.red,
+                                      ),
+                                      onPressed: () =>
+                                          Navigator.of(ctx).pop(true),
+                                      child: const Text('Hapus'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (setuju != true || !context.mounted) return;
+                              final err = await context
+                                  .read<KasbonProvider>()
+                                  .hapusPelanggan(data.pelanggan.id!);
+                              if (!context.mounted) return;
+                              if (err != null) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(err),
+                                    backgroundColor: Colors.red,
+                                  ),
+                                );
+                              } else {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                          ),
                         ],
                       ),
                       const Divider(height: 24),

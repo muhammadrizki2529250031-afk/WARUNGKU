@@ -176,6 +176,17 @@ class ProdukProvider extends ChangeNotifier {
     }
   }
 
+  /// Menghapus produk (Delete CRUD). Ditolak jika sudah pernah dipakai di transaksi/restok.
+  Future<String?> hapusProduk(int idProduk) async {
+    try {
+      await _produkDb.hapusProduk(idProduk);
+      await muatProduk();
+      return null;
+    } catch (e) {
+      return 'Produk tidak bisa dihapus karena sudah memiliki riwayat transaksi/restok. Gunakan Nonaktifkan saja.';
+    }
+  }
+
   Future<String?> restokProduk({
     required int idProduk,
     required int jumlahMasuk,

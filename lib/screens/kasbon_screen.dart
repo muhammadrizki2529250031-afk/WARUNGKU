@@ -38,63 +38,76 @@ class _KasbonScreenState extends State<KasbonScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Catatan Kasbon'),
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _tambahPelanggan,
-        icon: const Icon(Icons.person_add_alt_1),
-        label: const Text('Pelanggan'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: TextButton.icon(
+              onPressed: _tambahPelanggan,
+              icon: const Icon(Icons.person_add_alt_1_outlined),
+              label: const Text('Pelanggan'),
+            ),
+          ),
+        ],
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 6),
-            child: TextField(
-              controller: _cariController,
-              onChanged: provider.setKataKunci,
-              decoration: InputDecoration(
-                hintText: 'Cari nama pelanggan...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: provider.kataKunci.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _cariController.clear();
-                          provider.setKataKunci('');
-                        },
-                      )
-                    : null,
-              ),
-            ),
-          ),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-            child: Row(
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            child: Column(
               children: [
-                ChoiceChip(
-                  label: Text('Semua (${provider.semuaKasbon.length})'),
-                  selected: provider.filterStatus == FilterStatusKasbon.semua,
-                  onSelected: (_) =>
-                      provider.setFilterStatus(FilterStatusKasbon.semua),
+                TextField(
+                  controller: _cariController,
+                  onChanged: provider.setKataKunci,
+                  decoration: InputDecoration(
+                    hintText: 'Cari nama pelanggan...',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: provider.kataKunci.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _cariController.clear();
+                              provider.setKataKunci('');
+                            },
+                          )
+                        : null,
+                  ),
                 ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Belum Lunas'),
-                  selected:
-                      provider.filterStatus == FilterStatusKasbon.belumLunas,
-                  onSelected: (_) =>
-                      provider.setFilterStatus(FilterStatusKasbon.belumLunas),
-                ),
-                const SizedBox(width: 8),
-                ChoiceChip(
-                  label: const Text('Sudah Lunas'),
-                  selected: provider.filterStatus == FilterStatusKasbon.lunas,
-                  onSelected: (_) =>
-                      provider.setFilterStatus(FilterStatusKasbon.lunas),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ChoiceChip(
+                        label: Text('Semua (${provider.semuaKasbon.length})'),
+                        selected:
+                            provider.filterStatus == FilterStatusKasbon.semua,
+                        onSelected: (_) =>
+                            provider.setFilterStatus(FilterStatusKasbon.semua),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Belum Lunas'),
+                        selected: provider.filterStatus ==
+                            FilterStatusKasbon.belumLunas,
+                        onSelected: (_) => provider
+                            .setFilterStatus(FilterStatusKasbon.belumLunas),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        label: const Text('Sudah Lunas'),
+                        selected:
+                            provider.filterStatus == FilterStatusKasbon.lunas,
+                        onSelected: (_) =>
+                            provider.setFilterStatus(FilterStatusKasbon.lunas),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
+          const Divider(height: 1),
           Expanded(
             child: _buildKonten(provider, daftar),
           ),

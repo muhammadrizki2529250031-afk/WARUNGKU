@@ -119,6 +119,16 @@ class KasbonProvider extends ChangeNotifier {
     }
   }
 
+  Future<String?> hapusPelanggan(int idPelanggan) async {
+    try {
+      await _kasbonDb.hapusPelanggan(idPelanggan);
+      await muatKasbon();
+      return null;
+    } catch (e) {
+      return 'Pelanggan tidak bisa dihapus karena sudah memiliki riwayat kasbon.';
+    }
+  }
+
   Future<
       ({
         Pelanggan pelanggan,

@@ -1,50 +1,58 @@
 import '../models/laporan.dart';
 import '../utils/formatters.dart';
 import '../utils/kalkulator_warung.dart';
-import 'database_helper.dart';
+import 'supabase_service.dart';
 
-/// Kumpulan query SQLite untuk laporan penjualan, modal, laba, grafik 7 hari, dan produk terlaris.
+/// Kumpulan query online (Supabase) untuk laporan keuangan, grafik 7 hari, dan 5 produk terlaris.
 class LaporanDb {
-  final DatabaseHelper _dbHelper = DatabaseHelper.instance;
+  final _db = SupabaseService.client;
 
   Future<RingkasanLaporan> ambilRingkasanLaporan(
     String tanggalMulai,
     String tanggalSelesai,
   ) async {
-    final db = await _dbHelper.database;
+    final penjualanRows = await _db
+        .from('penjualan')
+        .select('total, metode, item_penjualan(harga_modal, jumlah)')
+        .gte('tanggal', tanggalMulai)
+        .lte('tanggal', tanggalSelesai);
 
-    final penjualanRows = await db.rawQuery('''
-      SELECT
-        COUNT(*) AS jumlah_transaksi,
-        COALESCE(SUM(total), 0) AS omzet,
-        COALESCE(SUM(CASE WHEN metode = 'tunai' THEN total ELSE 0 END), 0) AS penjualan_tunai,
-        COALESCE(SUM(CASE WHEN metode = 'kasbon' THEN total ELSE 0 END), 0) AS kasbon_baru
-      FROM penjualan
-      WHERE tanggal >= ? AND tanggal <= ?
-    ''', [tanggalMulai, tanggalSelesai]);
+    final bayarKasbonRows = await _db
+        .from('bayar_kasbon')
+        .select('nominal')
+        .gte('tanggal', tanggalMulai)
+        .lte('tanggal', tanggalSelesai);
 
-    final modalRows = await db.rawQuery('''
-      SELECT
-        COALESCE(SUM(ip.harga_modal * ip.jumlah), 0) AS modal_terjual
-      FROM item_penjualan ip
-      INNER JOIN penjualan p ON ip.id_penjualan = p.id
-      WHERE p.tanggal >= ? AND p.tanggal <= ?
-    ''', [tanggalMulai, tanggalSelesai]);
+    int omzet = 0;
+    int penjualanTunai = 0;
+    int kasbonBaru = 0;
+    int modalTerjual = 0;
+    final listPenjualan = penjualanRows as List;
 
-    final bayarKasbonRows = await db.rawQuery('''
-      SELECT COALESCE(SUM(nominal), 0) AS pembayaran_kasbon
-      FROM bayar_kasbon
-      WHERE tanggal >= ? AND tanggal <= ?
-    ''', [tanggalMulai, tanggalSelesai]);
+    for (final raw in listPenjualan) {
+      final total = (raw['total'] as num).toInt();
+      final metode = raw['metode'] as String;
+      omzet += total;
+      if (metode == 'tunai') {
+        penjualanTunai += total;
+      } else if (metode == 'kasbon') {
+        kasbonBaru += total;
+      }
 
-    final pRow = penjualanRows.first;
-    final omzet = pRow['omzet'] as int;
-    final penjualanTunai = pRow['penjualan_tunai'] as int;
-    final kasbonBaru = pRow['kasbon_baru'] as int;
-    final jumlahTransaksi = pRow['jumlah_transaksi'] as int;
-    final modalTerjual = modalRows.first['modal_terjual'] as int;
-    final pembayaranKasbon =
-        bayarKasbonRows.first['pembayaran_kasbon'] as int;
+      final items = raw['item_penjualan'];
+      if (items is List) {
+        for (final item in items) {
+          final modal = (item['harga_modal'] as num).toInt();
+          final jumlah = (item['jumlah'] as num).toInt();
+          modalTerjual += modal * jumlah;
+        }
+      }
+    }
+
+    int pembayaranKasbon = 0;
+    for (final raw in (bayarKasbonRows as List)) {
+      pembayaranKasbon += (raw['nominal'] as num).toInt();
+    }
 
     final labaKotor = KalkulatorWarung.hitungLabaKotor(omzet, modalTerjual);
     final uangDiterima = penjualanTunai + pembayaranKasbon;
@@ -57,7 +65,7 @@ class LaporanDb {
       kasbonBaru: kasbonBaru,
       pembayaranKasbon: pembayaranKasbon,
       uangDiterima: uangDiterima,
-      jumlahTransaksi: jumlahTransaksi,
+      jumlahTransaksi: listPenjualan.length,
     );
   }
 
@@ -65,54 +73,80 @@ class LaporanDb {
     String tanggalMulai,
     String tanggalSelesai,
   ) async {
-    final db = await _dbHelper.database;
-    final rows = await db.rawQuery('''
-      SELECT
-        ip.nama_produk,
-        SUM(ip.jumlah) AS total_terjual,
-        SUM(ip.harga_jual * ip.jumlah) AS total_omzet
-      FROM item_penjualan ip
-      INNER JOIN penjualan p ON ip.id_penjualan = p.id
-      WHERE p.tanggal >= ? AND p.tanggal <= ?
-      GROUP BY ip.id_produk, ip.nama_produk
-      ORDER BY total_terjual DESC, total_omzet DESC
-      LIMIT 5
-    ''', [tanggalMulai, tanggalSelesai]);
+    final penjualanRows = await _db
+        .from('penjualan')
+        .select('item_penjualan(id_produk, nama_produk, jumlah, harga_jual)')
+        .gte('tanggal', tanggalMulai)
+        .lte('tanggal', tanggalSelesai);
 
-    return rows.map((row) {
-      return ProdukTerlaris(
-        namaProduk: row['nama_produk'] as String,
-        totalTerjual: row['total_terjual'] as int,
-        totalOmzet: row['total_omzet'] as int,
-      );
-    }).toList();
+    final rekap = <String, ({String nama, int qty, int omzet})>{};
+
+    for (final p in (penjualanRows as List)) {
+      final items = p['item_penjualan'];
+      if (items is List) {
+        for (final item in items) {
+          final idProduk = (item['id_produk'] as num).toInt();
+          final nama = item['nama_produk'] as String;
+          final jumlah = (item['jumlah'] as num).toInt();
+          final hargaJual = (item['harga_jual'] as num).toInt();
+          final key = '$idProduk|$nama';
+
+          final lama = rekap[key];
+          rekap[key] = (
+            nama: nama,
+            qty: (lama?.qty ?? 0) + jumlah,
+            omzet: (lama?.omzet ?? 0) + (hargaJual * jumlah),
+          );
+        }
+      }
+    }
+
+    final list = rekap.values
+        .map(
+          (e) => ProdukTerlaris(
+            namaProduk: e.nama,
+            totalTerjual: e.qty,
+            totalOmzet: e.omzet,
+          ),
+        )
+        .toList();
+
+    list.sort((a, b) {
+      final cmp = b.totalTerjual.compareTo(a.totalTerjual);
+      return cmp != 0 ? cmp : b.totalOmzet.compareTo(a.totalOmzet);
+    });
+
+    return list.take(5).toList();
   }
 
-  /// Mengambil omzet 7 hari terakhir (per hari) untuk grafik batang.
   Future<List<OmzetHarian>> ambilGrafikTujuhHari() async {
-    final db = await _dbHelper.database;
     final sekarang = DateTime.now();
-    final hasil = <OmzetHarian>[];
+    final tujuhHariLalu = sekarang.subtract(const Duration(days: 6));
+    final awalRange =
+        DateTime(tujuhHariLalu.year, tujuhHariLalu.month, tujuhHariLalu.day);
+    final akhirRange =
+        DateTime(sekarang.year, sekarang.month, sekarang.day, 23, 59, 59, 999);
 
+    final rows = await _db
+        .from('penjualan')
+        .select('tanggal, total')
+        .gte('tanggal', Formatters.toDbString(awalRange))
+        .lte('tanggal', Formatters.toDbString(akhirRange));
+
+    final perHari = <String, int>{};
+    for (final raw in (rows as List)) {
+      final dt = Formatters.parseTanggalDb(raw['tanggal'] as String);
+      final key = '${dt.year}-${dt.month}-${dt.day}';
+      perHari[key] = (perHari[key] ?? 0) + (raw['total'] as num).toInt();
+    }
+
+    final hasil = <OmzetHarian>[];
     for (int i = 6; i >= 0; i--) {
       final hari = sekarang.subtract(Duration(days: i));
       final awal = DateTime(hari.year, hari.month, hari.day);
-      final akhir = DateTime(hari.year, hari.month, hari.day, 23, 59, 59, 999);
-
-      final rows = await db.rawQuery('''
-        SELECT COALESCE(SUM(total), 0) AS omzet
-        FROM penjualan
-        WHERE tanggal >= ? AND tanggal <= ?
-      ''', [Formatters.toDbString(awal), Formatters.toDbString(akhir)]);
-
-      hasil.add(
-        OmzetHarian(
-          tanggal: awal,
-          omzet: rows.first['omzet'] as int,
-        ),
-      );
+      final key = '${awal.year}-${awal.month}-${awal.day}';
+      hasil.add(OmzetHarian(tanggal: awal, omzet: perHari[key] ?? 0));
     }
-
     return hasil;
   }
 }

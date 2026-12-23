@@ -82,52 +82,58 @@ class _LaporanScreenState extends State<LaporanScreen> {
       ),
       body: Column(
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: Row(
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _ChipPeriode(
-                  label: 'Hari Ini',
-                  terpilih: provider.periode == FilterPeriodeLaporan.hariIni,
-                  onTap: () =>
-                      provider.pilihPeriode(FilterPeriodeLaporan.hariIni),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _ChipPeriode(
+                        label: 'Hari Ini',
+                        terpilih:
+                            provider.periode == FilterPeriodeLaporan.hariIni,
+                        onTap: () =>
+                            provider.pilihPeriode(FilterPeriodeLaporan.hariIni),
+                      ),
+                      const SizedBox(width: 8),
+                      _ChipPeriode(
+                        label: '7 Hari',
+                        terpilih:
+                            provider.periode == FilterPeriodeLaporan.tujuhHari,
+                        onTap: () => provider
+                            .pilihPeriode(FilterPeriodeLaporan.tujuhHari),
+                      ),
+                      const SizedBox(width: 8),
+                      _ChipPeriode(
+                        label: 'Bulan Ini',
+                        terpilih:
+                            provider.periode == FilterPeriodeLaporan.bulanIni,
+                        onTap: () => provider
+                            .pilihPeriode(FilterPeriodeLaporan.bulanIni),
+                      ),
+                      const SizedBox(width: 8),
+                      _ChipPeriode(
+                        label: 'Rentang Tanggal',
+                        terpilih: provider.periode ==
+                            FilterPeriodeLaporan.rentangTanggal,
+                        onTap: _pilihRentangTanggal,
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(width: 8),
-                _ChipPeriode(
-                  label: '7 Hari',
-                  terpilih: provider.periode == FilterPeriodeLaporan.tujuhHari,
-                  onTap: () =>
-                      provider.pilihPeriode(FilterPeriodeLaporan.tujuhHari),
-                ),
-                const SizedBox(width: 8),
-                _ChipPeriode(
-                  label: 'Bulan Ini',
-                  terpilih: provider.periode == FilterPeriodeLaporan.bulanIni,
-                  onTap: () =>
-                      provider.pilihPeriode(FilterPeriodeLaporan.bulanIni),
-                ),
-                const SizedBox(width: 8),
-                _ChipPeriode(
-                  label: 'Rentang Tanggal',
-                  terpilih:
-                      provider.periode == FilterPeriodeLaporan.rentangTanggal,
-                  onTap: _pilihRentangTanggal,
+                const SizedBox(height: 8),
+                Text(
+                  'Periode: ${Formatters.formatTanggal(provider.tanggalMulai)} - ${Formatters.formatTanggal(provider.tanggalSelesai)}',
+                  style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
                 ),
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Periode: ${Formatters.formatTanggal(provider.tanggalMulai)} - ${Formatters.formatTanggal(provider.tanggalSelesai)}',
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
+          const Divider(height: 1),
           Expanded(
             child: _buildKonten(provider, r),
           ),
