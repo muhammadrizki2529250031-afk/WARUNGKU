@@ -26,7 +26,6 @@ class LaporanProvider extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
-  /// Mengubah periode filter lalu memuat ulang data laporan.
   Future<void> pilihPeriode(
     FilterPeriodeLaporan periodeBaru, {
     DateTime? mulaiKustom,

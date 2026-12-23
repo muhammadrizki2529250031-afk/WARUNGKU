@@ -135,7 +135,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   child: ListView(
                     padding: const EdgeInsets.all(14),
                     children: [
-                      // Tombol besar Transaksi Baru & Riwayat
                       SizedBox(
                         height: 54,
                         child: ElevatedButton.icon(
@@ -160,8 +159,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         label: const Text('Lihat Riwayat Transaksi'),
                       ),
                       const SizedBox(height: 16),
-
-                      // 4 Kartu Ringkasan Hari Ini
                       GridView.count(
                         crossAxisCount: 2,
                         shrinkWrap: true,
@@ -202,7 +199,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           ),
                         ],
                       ),
-
                       const SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -224,7 +220,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
                         ],
                       ),
                       const SizedBox(height: 8),
-
                       if (stokMenipis.isEmpty)
                         const Card(
                           child: Padding(

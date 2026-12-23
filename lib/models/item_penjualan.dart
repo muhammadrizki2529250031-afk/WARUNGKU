@@ -1,7 +1,6 @@
 import '../utils/kalkulator_warung.dart';
 
 /// Detail barang per transaksi penjualan (tabel `item_penjualan`).
-/// Menyimpan snapshot nama_produk, harga_modal, dan harga_jual saat transaksi terjadi.
 class ItemPenjualan {
   final int? id;
   final int idPenjualan;

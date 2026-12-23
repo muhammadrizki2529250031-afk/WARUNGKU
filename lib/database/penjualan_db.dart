@@ -7,8 +7,6 @@ import 'database_helper.dart';
 class PenjualanDb {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
 
-  /// Menyimpan penjualan, item_penjualan, dan mengurangi stok produk
-  /// dalam SATU database transaction agar data selalu konsisten.
   Future<int> simpanTransaksi({
     required Penjualan penjualan,
     required List<KeranjangItem> items,
@@ -16,7 +14,6 @@ class PenjualanDb {
     final db = await _dbHelper.database;
 
     return await db.transaction<int>((txn) async {
-      // 1. Cek ketersediaan stok terbaru di database sebelum menyimpan
       for (final item in items) {
         final rows = await txn.query(
           'produk',
@@ -35,10 +32,8 @@ class PenjualanDb {
         }
       }
 
-      // 2. Simpan header penjualan
       final idPenjualan = await txn.insert('penjualan', penjualan.toMap());
 
-      // 3. Simpan setiap item dan kurangi stok produk
       for (final item in items) {
         await txn.insert('item_penjualan', {
           'id_penjualan': idPenjualan,
@@ -59,7 +54,6 @@ class PenjualanDb {
     });
   }
 
-  /// Mengambil daftar riwayat transaksi (terbaru di atas), opsional filter tanggal.
   Future<List<Penjualan>> ambilRiwayat({
     String? tanggalMulai,
     String? tanggalSelesai,
@@ -91,7 +85,6 @@ class PenjualanDb {
     return hasil.map((e) => Penjualan.fromMap(e)).toList();
   }
 
-  /// Mengambil satu header penjualan beserta seluruh daftar itemnya untuk struk.
   Future<({Penjualan penjualan, List<ItemPenjualan> items})>
       ambilDetailPenjualan(int idPenjualan) async {
     final db = await _dbHelper.database;

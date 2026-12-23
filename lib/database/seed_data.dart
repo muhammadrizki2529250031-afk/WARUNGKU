@@ -15,7 +15,6 @@ class SeedData {
     if (count > 0) return;
 
     await db.transaction((txn) async {
-      // 1. 20 Produk Warung (beberapa sengaja dibuat stok menipis / habis)
       final produkList = [
         {'nama': 'Beras 1 Kg', 'modal': 13000, 'jual': 15000, 'stok': 25, 'min': 5},
         {'nama': 'Minyak Goreng 1 L', 'modal': 15500, 'jual': 18000, 'stok': 4, 'min': 5},
@@ -52,7 +51,6 @@ class SeedData {
         produkIds.add(id);
       }
 
-      // 2. 4 Pelanggan
       final sekarang = DateTime.now();
       final pelangganData = [
         {'nama': 'Bu Siti', 'hp': '081234567801'},
@@ -71,19 +69,19 @@ class SeedData {
         pelangganIds.add(id);
       }
 
-      // 3. 15 Transaksi (campuran hari ini dan beberapa hari terakhir, tunai & kasbon)
       for (int i = 0; i < 15; i++) {
         final hariMundur = i < 5 ? 0 : (i < 10 ? 1 : 3);
         final tgl = sekarang.subtract(Duration(days: hariMundur, hours: i));
         final p1 = produkList[i % 10];
         final p2 = produkList[(i + 4) % 15];
-        final qty1 = 2;
-        final qty2 = 1;
+        const qty1 = 2;
+        const qty2 = 1;
 
         final total =
             ((p1['jual'] as int) * qty1) + ((p2['jual'] as int) * qty2);
         final isKasbon = i % 4 == 3;
-        final idPelanggan = isKasbon ? pelangganIds[i % pelangganIds.length] : null;
+        final idPelanggan =
+            isKasbon ? pelangganIds[i % pelangganIds.length] : null;
         final uangDiterima = isKasbon ? 0 : total + 5000;
         final kembalian = isKasbon ? 0 : 5000;
 
@@ -115,7 +113,6 @@ class SeedData {
         });
       }
 
-      // 1 Pembayaran kasbon sebagian untuk Bu Siti
       await txn.insert('bayar_kasbon', {
         'id_pelanggan': pelangganIds[0],
         'tanggal': Formatters.toDbString(sekarang),

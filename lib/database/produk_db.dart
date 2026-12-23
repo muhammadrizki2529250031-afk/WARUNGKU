@@ -5,7 +5,6 @@ import 'database_helper.dart';
 class ProdukDb {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
 
-  /// Mengambil daftar semua produk.
   Future<List<Produk>> ambilSemuaProduk({bool hanyaAktif = false}) async {
     final db = await _dbHelper.database;
     final hasil = await db.query(
@@ -17,7 +16,6 @@ class ProdukDb {
     return hasil.map((e) => Produk.fromMap(e)).toList();
   }
 
-  /// Mengambil daftar produk aktif yang stoknya <= stok_minimum.
   Future<List<Produk>> ambilStokMenipis() async {
     final db = await _dbHelper.database;
     final hasil = await db.query(
@@ -53,7 +51,6 @@ class ProdukDb {
     );
   }
 
-  /// Menambah stok dan memperbarui harga modal dalam 1 database transaction.
   Future<void> restokProduk({
     required int idProduk,
     required int jumlahMasuk,

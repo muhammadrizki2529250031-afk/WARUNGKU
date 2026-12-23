@@ -15,8 +15,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
   await DatabaseHelper.instance.database;
-
-  // Isi data contoh (20 produk, 4 pelanggan, 15 transaksi) jika DB masih kosong
   await SeedData.isiJikaKosong();
 
   runApp(const WarungkuApp());

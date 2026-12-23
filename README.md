@@ -10,24 +10,8 @@ Aplikasi kasir Android berbasis **Flutter** dan **SQLite (`sqflite`)** yang dira
 - **Laporan**: Filter Hari Ini, 7 Hari, Bulan Ini, dan Rentang Tanggal; omzet, modal terjual, laba kotor, uang diterima, dan 5 produk terlaris.
 - **Riwayat & Struk**: Daftar transaksi terbaru di atas dengan filter tanggal dan tampilan struk lengkap.
 
-## Struktur Folder
-```text
-lib/
- ├── database/   # Koneksi SQLite, query per fitur, dan seed data contoh
- ├── models/     # Class model data (Produk, Penjualan, Pelanggan, dll.)
- ├── providers/  # State management & logika validasi (Provider)
- ├── screens/    # Halaman antarmuka pengguna
- ├── utils/      # Tema Material 3, formatter Rupiah/tanggal, rumus hitung
- └── widgets/    # Komponen UI yang dipakai ulang
-docs/
- └── PANDUAN_BAGIAN_TIM.md  # Penjelasan lengkap bagian Rio, Riski, Kevin, dan Saya
-```
-
-## Cara Menjalankan di Laptop
-Karena folder `android/` belum disertakan di repositori ini, jalankan perintah berikut sekali saja di dalam folder `warungku`:
-
+## Cara Menjalankan
 ```bash
-flutter create . --project-name warungku --platforms=android
 flutter pub get
 flutter test
 flutter run

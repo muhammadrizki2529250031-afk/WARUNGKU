@@ -25,7 +25,6 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Menggunakan IndexedStack agar keranjang Kasir tidak hilang saat pindah menu.
     final halaman = [
       BerandaScreen(onBukaKasir: () => _pindahTab(1)),
       const KasirScreen(),

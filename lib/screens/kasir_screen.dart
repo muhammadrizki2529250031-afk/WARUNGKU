@@ -52,7 +52,6 @@ class _KasirScreenState extends State<KasirScreen> {
     );
 
     if (idPenjualan != null && mounted) {
-      // Muat ulang data produk, kasbon, riwayat, dan laporan setelah transaksi sukses
       await Future.wait([
         context.read<ProdukProvider>().muatProduk(),
         context.read<KasbonProvider>().muatKasbon(),
@@ -217,7 +216,7 @@ class _KasirScreenState extends State<KasirScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '$qtyDiKeranjangx',
+                        '${qtyDiKeranjang}x',
                         style: const TextStyle(
                           color: Colors.white,
                           fontWeight: FontWeight.bold,
@@ -299,7 +298,6 @@ class _PanelTotalBawah extends StatelessWidget {
   }
 }
 
-/// Bottom sheet untuk melihat isi keranjang, mengubah jumlah, memilih metode bayar, dan simpan.
 class _SheetPembayaran extends StatefulWidget {
   const _SheetPembayaran();
 
@@ -707,7 +705,7 @@ class _SheetPembayaranState extends State<_SheetPembayaran> {
                         children: [
                           Expanded(
                             child: DropdownButtonFormField<int>(
-                              value: _idPelangganTerpilih,
+                              initialValue: _idPelangganTerpilih,
                               hint: const Text('Pilih pelanggan'),
                               items: kasbonProv.semuaKasbon.map((k) {
                                 return DropdownMenuItem<int>(

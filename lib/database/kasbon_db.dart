@@ -7,8 +7,6 @@ import 'database_helper.dart';
 class KasbonDb {
   final DatabaseHelper _dbHelper = DatabaseHelper.instance;
 
-  /// Mengambil daftar pelanggan beserta total kasbon dan total pembayarannya,
-  /// diurutkan dari sisa utang terbesar.
   Future<List<RingkasanKasbon>> ambilDaftarKasbon() async {
     final db = await _dbHelper.database;
     final hasil = await db.rawQuery('''
@@ -45,7 +43,6 @@ class KasbonDb {
     return await db.insert('pelanggan', pelanggan.toMap());
   }
 
-  /// Mengambil detail belanja kasbon dan riwayat pembayaran satu pelanggan.
   Future<
       ({
         Pelanggan pelanggan,
@@ -89,7 +86,6 @@ class KasbonDb {
     return await db.insert('bayar_kasbon', bayar.toMap());
   }
 
-  /// Menghitung total seluruh sisa kasbon belum lunas dari semua pelanggan.
   Future<int> ambilTotalKasbonBelumLunas() async {
     final daftar = await ambilDaftarKasbon();
     return daftar.fold<int>(0, (sum, item) => sum + item.sisaUtang);

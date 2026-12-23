@@ -3,11 +3,11 @@ class Penjualan {
   final int? id;
   final String tanggal;
   final int total;
-  final String metode; // 'tunai' atau 'kasbon'
+  final String metode;
   final int uangDiterima;
   final int kembalian;
   final int? idPelanggan;
-  final String? namaPelanggan; // Diisi dari JOIN saat menampilkan riwayat/struk
+  final String? namaPelanggan;
 
   const Penjualan({
     this.id,

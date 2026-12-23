@@ -28,14 +28,11 @@ class KasirProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mengambil jumlah item tertentu yang sedang ada di keranjang.
   int jumlahDiKeranjang(int idProduk) {
     final index = _keranjang.indexWhere((e) => e.produk.id == idProduk);
     return index == -1 ? 0 : _keranjang[index].jumlah;
   }
 
-  /// Menambah produk ke keranjang; jika sudah ada, jumlah bertambah 1.
-  /// Mengembalikan pesan error jika stok habis atau melebihi stok.
   String? tambahKeKeranjang(Produk produk) {
     if (!produk.aktif || produk.stok <= 0) {
       return 'Stok ${produk.nama} sedang habis.';
@@ -55,7 +52,6 @@ class KasirProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Mengubah jumlah item di keranjang. Jika jumlahBaru <= 0, item dihapus.
   String? ubahJumlah(int idProduk, int jumlahBaru) {
     final index = _keranjang.indexWhere((e) => e.produk.id == idProduk);
     if (index == -1) return null;
@@ -76,7 +72,6 @@ class KasirProvider extends ChangeNotifier {
     return null;
   }
 
-  /// Mengatur jumlah dari input ketik manual (menolak 0 dan angka negatif).
   String? aturJumlahDariKetik(int idProduk, int? jumlahBaru) {
     if (jumlahBaru == null || jumlahBaru <= 0) {
       return 'Jumlah barang harus lebih dari 0.';
@@ -94,7 +89,6 @@ class KasirProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Menyimpan transaksi Tunai atau Kasbon ke database.
   Future<({int? idPenjualan, String? error})> simpanTransaksi({
     required String metode,
     int uangDiterima = 0,
